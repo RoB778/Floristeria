@@ -135,19 +135,29 @@ nav a:hover::after{transform:scaleX(1);transform-origin:left}
 .svc .count{position:absolute;right:calc(6vw + 22px);bottom:calc(12vh + 22px);z-index:5;background:var(--paper);border-radius:999px;padding:9px 16px;font:500 12px/1 var(--sans);letter-spacing:.12em}
 .svc .bar{position:absolute;left:max(24px,calc((100vw - 1240px)/2));bottom:6vh;width:180px;height:1px;background:var(--line)}
 .svc .bar i{position:absolute;inset:0;background:var(--ink);transform-origin:left;transform:scaleX(0)}
+/* mobile: horizontal swipe carousel */
+.svm{display:none}
 @media (max-width:900px){
-  .svc{height:calc(100vh * 4.6)}
-  .svc .stage{grid-template-columns:1fr;grid-template-rows:42vh 1fr;gap:0;align-items:start}
-  .svc .right{height:42vh;order:-1}
-  .svc .right .ph{inset:84px 24px 10px 24px;border-radius:999px 999px 8px 8px}
-  .svc .count{right:36px;bottom:22px}
-  .svc .left{padding:18px 24px 0}
-  .svc h2{margin:10px 0 14px;font-size:36px}
-  .svc .left>.eyebrow{display:none}
-  .svc li{padding:9px 0}
-  .svc li h3{font-size:23px}
-  .svc li p{font-size:13px}
-  .svc .bar{display:none}
+  .svc{height:auto;padding:96px 0 84px}
+  .svc .stage{position:relative;height:auto;display:block;overflow:visible}
+  .svc .left{padding:0 24px}
+  .svc h2{margin:14px 0 8px;font-size:44px}
+  .svc ol,.svc .bar,.svc .right{display:none}
+  .svm{display:block}
+  .svm .hint{padding:0 24px;color:var(--mute);font-size:13px;margin-bottom:26px;display:flex;align-items:center;gap:8px}
+  .svm .hint i{display:inline-block;animation:nudge 1.8s var(--ease) infinite;font-style:normal}
+  @keyframes nudge{0%,100%{transform:none}50%{transform:translateX(6px)}}
+  .svm .track{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 24px 6px;scroll-padding-inline:24px;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}
+  .svm .track::-webkit-scrollbar{display:none}
+  .svm article{flex:0 0 78%;scroll-snap-align:start;max-width:340px}
+  .svm .ph{aspect-ratio:4/5;border-radius:999px 999px 6px 6px}
+  .svm .n{display:block;margin-top:16px;font:500 11px/1 var(--sans);letter-spacing:.18em;color:var(--sage)}
+  .svm h3{font-size:28px;margin:8px 0 6px}
+  .svm p{font-size:13.5px;color:var(--mute)}
+  .svm .ft{display:flex;align-items:center;gap:16px;padding:26px 24px 0}
+  .svm .prog{flex:1;height:1px;background:var(--line);position:relative}
+  .svm .prog i{position:absolute;left:0;top:0;bottom:0;background:var(--ink);width:16.66%;transition:transform .35s var(--ease);transform-origin:left}
+  .svm .cnt{font:500 12px/1 var(--sans);letter-spacing:.12em}
 }
 
 /* gallery */
@@ -280,6 +290,11 @@ footer a{text-decoration:underline;text-underline-offset:3px}
       <h2>Para cada <em>momento</em></h2>
       <ol id="svcList"></ol>
       <div class="bar"><i id="svcBar"></i></div>
+    </div>
+    <div class="svm">
+      <p class="hint">Desliza para ver todos <i>→</i></p>
+      <div class="track" id="svmTrack"></div>
+      <div class="ft"><div class="prog"><i id="svmProg"></i></div><span class="cnt" id="svmCnt">01 / 06</span></div>
     </div>
     <div class="right" id="svcImgs"><div class="count" id="svcCount">01 / 06</div></div>
   </div>
@@ -417,6 +432,23 @@ svcLi.forEach((li,k)=>li.addEventListener("click",()=>{
   scrollTo({top:s.offsetTop + r*(k+.5)/SERVICES.length, behavior:"smooth"});
 }));
 
+/* mobile carousel */
+const mobile = matchMedia("(max-width:900px)");
+const svmT = $("#svmTrack");
+SERVICES.forEach((s,i)=>svmT.insertAdjacentHTML("beforeend",
+  `<article><div class="ph"><img alt="${s.t}" data-src="${s.img}" data-w="640" data-h="800"></div><span class="n">${String(i+1).padStart(2,"0")}</span><h3>${s.t}</h3><p>${s.d}</p></article>`));
+svmT.querySelectorAll(".ph").forEach(photo);
+const svmN = SERVICES.length;
+$("#svmProg").style.width = (100/svmN)+"%";
+svmT.addEventListener("scroll",()=>{
+  const max = svmT.scrollWidth - svmT.clientWidth;
+  const p = max>0 ? svmT.scrollLeft/max : 0;
+  const i = Math.round(p*(svmN-1));
+  $("#svmProg").style.transform = `translateX(${p*(svmN-1)*100}%)`;
+  $("#svmCnt").textContent = `${String(i+1).padStart(2,"0")} / ${String(svmN).padStart(2,"0")}`;
+  if(svmT.scrollLeft>20) $(".svm .hint i").style.animation="none";
+},{passive:true});
+
 /* gallery */
 const grid = $("#grid"), chips = $("#chips");
 const families = ["Todos",...new Set(BOUQUETS.map(b=>b.f))];
@@ -501,7 +533,7 @@ function onScroll(){
   const y=scrollY, vh=innerHeight;
   hd.classList.toggle("solid", y>30);
   fab.classList.toggle("show", y>vh*.8 && y < $("#contacto").offsetTop - vh*.4);
-  if(!reduce){
+  if(!reduce && !mobile.matches){
     par.forEach(el=>el.style.translate=`0 ${y*+el.dataset.speed}px`);
     const br=band.parentElement.getBoundingClientRect();
     if(br.bottom>0 && br.top<vh) band.style.transform=`translateY(${(br.top/vh)*-10}%)`;
